@@ -8,13 +8,21 @@
 </head>
 <body>
 <header>
-  <h1>Harness wizard</h1>
+  <div class="top">
+    <h1>Harness wizard</h1>
+    <details class="menu">
+      <summary>Menu</summary>
+      <nav aria-label="Menu">
+        <h2>About</h2>
+        <a href="/labs">Harness Engineering Design Patterns labs</a>
+      </nav>
+    </details>
+  </div>
   <p>Describe any project. The AI asks questions and suggests rules, you decide each one, and the files build as you go.</p>
 </header>
 <div id="app"></div>
 <footer>
   <p>Only your Gemini key is kept, in this browser. Your answers and files go to Google's Gemini and nowhere else.</p>
-  <p><a href="/labs">Harness Engineering Design Patterns labs</a></p>
 </footer>
 <script type="module" src="/app.js"></script>
 </body>

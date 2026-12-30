@@ -46,4 +46,10 @@ ul.plain button { flex: none; }
 .problem { color: var(--bad); font-weight: 600; }
 a { color: inherit; }
 footer { margin-top: 3rem; }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.menu { position: relative; margin: 0; }
+.menu summary { display: flex; align-items: center; min-height: 2.75rem; padding: .5rem 1.125rem; border: 1px solid var(--line); border-radius: .5rem; list-style: none; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu nav { display: block; position: absolute; right: 0; z-index: 1; width: 18rem; max-width: 80vw; margin: .5rem 0 0; padding: 1rem 1.25rem; background: var(--bg); border: 1px solid var(--line); border-radius: .5rem; }
+.menu h2 { font-size: 1rem; margin: 0 0 .5rem; }
 @media (max-width: 56rem) { .columns { grid-template-columns: minmax(0, 1fr); } aside { position: static; } pre { max-height: 26rem; } }
