@@ -36,6 +36,18 @@ Every chapter runner returns a `LabResult` with `chapter`, `title`, `passed`, `s
 
 Each chapter also stores an actual captured run under `chapters/chXX/LabResult/`. Those folders contain the parsed `result.json`, raw `stdout.txt`, raw `stderr.txt`, and a short README so instructors can compare expected evidence with a fresh local run. Each captured `LabResult/` folder is committed with the chapter so instructors can compare expected evidence with a fresh local run.
 
+## Deploy to Vercel
+
+Import the repository in Vercel and deploy; `vercel.json` supplies every build setting, and no environment variables are needed. The build runs all chapter labs and publishes the results as static pages (`/`, `/ch01`) and JSON (`/results.json`, `/ch01.json`). If a lab fails, the build fails.
+
+To build the same site locally:
+
+```bash
+python3 -m harnesslab.site
+```
+
+The output is written to `public/`.
+
 ## Chapter Map
 
 Titles match the published Kindle edition.
