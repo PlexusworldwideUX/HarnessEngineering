@@ -5,8 +5,9 @@
 //   analyze  challenges a drafted or edited rule (analysis-instruction.txt, word for word)
 //   enforce  turns one accepted rule into a check, a block, or "a person judges this"
 
-// All three work on Gemini's free tier. If one is busy or used up, the next is tried.
-export const MODELS = ["gemini-helium", "gemini-3.8-flash", "gemini-4-hydrogen"];
+// All work on Gemini's free tier. If one is busy or used up, the next is tried.
+// The last is the lightest: it answers when the stronger ones are overloaded.
+export const MODELS = ["gemini-helium", "gemini-3.8-flash", "gemini-4-hydrogen", "gemini-3.5-flash-lite"];
 const API = "https://generativelanguage.googleapis.com/v1beta";
 const TOPIC_IDS = ["intent", "evidence", "context", "autonomy", "identity", "data", "memory", "steering", "scale", "control"];
 
@@ -119,20 +120,26 @@ export function fits(schema, value) {
 // ---------- calling Gemini ----------
 
 export class AiError extends Error {
-  constructor(message, badKey = false) { super(message); this.badKey = badKey; }
+  // busy: Google is overloaded, so the same request can work later.
+  // limited: the free limit is used up. google: Google's own words.
+  constructor(message, { badKey = false, busy = false, limited = false, discarded = "", google = "" } = {}) {
+    super(message);
+    Object.assign(this, { badKey, busy, limited, discarded, google });
+  }
 }
 
 function explain(status, body) {
-  const detail = JSON.stringify(body ?? "");
-  if (/API_KEY_INVALID|API key not valid|API key expired/i.test(detail) || status === 401) return new AiError("Google did not accept that key.", true);
-  if (status === 403) return new AiError("This key is not allowed to use Gemini. Check its settings in Google AI Studio.", true);
-  if (status === 429) return new AiError("The free Gemini limit is used up for now. Wait a minute and try again. If it still fails, the daily limit is used up and resets at midnight Pacific time.");
-  if (status >= 500) return new AiError("Gemini is not responding right now. Try again.");
-  return new AiError("Gemini could not take this request. Try removing a file, then try again.");
+  const detail = JSON.stringify(body ?? ""), said = (Array.isArray(body) ? body[0] : body)?.error?.message;
+  const google = `${status}${said ? ` ${String(said).slice(0, 300)}` : ""}`;
+  if (/API_KEY_INVALID|API key not valid|API key expired/i.test(detail) || status === 401) return new AiError("Google did not accept that key.", { badKey: true, google });
+  if (status === 403) return new AiError("This key is not allowed to use Gemini. Check its settings in Google AI Studio.", { badKey: true, google });
+  if (status === 429) return new AiError("The free Gemini limit is used up for now. Wait a minute and try again. If it still fails, the daily limit is used up and resets at midnight Pacific time.", { limited: true, google });
+  if (status >= 500 || status === 408) return new AiError("Google's Gemini servers are too busy right now. Your key is fine and your work is still here. Try again in a few minutes.", { busy: true, google });
+  return new AiError("Gemini could not take this request. Try removing a file, then try again.", { google });
 }
 
 async function call(path, key, body) {
-  let response, data;
+  let response, raw, data;
   try {
     response = await fetch(API + path, {
       method: body ? "POST" : "GET",
@@ -140,11 +147,13 @@ async function call(path, key, body) {
       ...(body ? { body: JSON.stringify(body) } : {}),
       signal: AbortSignal.timeout(body ? 600000 : 30000),
     });
-    data = await response.json();
+    raw = await response.text();
   } catch (error) {
-    throw new AiError(error?.name === "TimeoutError" ? "Gemini took too long. Try again." : response ? "Gemini's answer could not be read. Try again." : "Gemini could not be reached. Check your connection and try again.");
+    throw new AiError(error?.name === "TimeoutError" ? "Gemini took too long. Try again." : "Gemini could not be reached. Check your connection and try again.");
   }
+  try { data = JSON.parse(raw); } catch { /* handled below */ }
   if (!response.ok) throw explain(response.status, data);
+  if (!data) throw new AiError("Gemini's answer could not be read. Try again.", { discarded: raw });
   return data;
 }
 
@@ -172,34 +181,49 @@ export function buildRequest(model, job, facts, material, instruction, readLinks
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// Tries each free model, then waits and tries them all once more, without the
-// links in case those are what fails. Only a bad key stops it early.
-export async function ask(job, facts, material, key, instruction, wait = 20000) {
+// Tries every free model, waits, and tries them all once more. Models that are
+// only overloaded are then tried again after longer and longer waits, as Google
+// advises. Links are left out only after a failure they could have caused. Only
+// a bad key stops it early. "report" hears each step as it happens, including
+// any reply that was thrown away.
+const ROUNDS = 5;
+export async function ask(job, facts, material, key, instruction, wait = 20000, report = () => {}) {
   const links = job !== "enforce" && facts.links?.length > 0;
-  let failure;
-  for (const round of [1, 2]) {
-    if (round === 2) await pause(wait);
-    for (const model of MODELS) {
-      const readLinks = links && round === 1;
+  const failures = new Map();
+  for (let round = 1; round <= ROUNDS; round++) {
+    const models = round <= 2 ? MODELS : MODELS.filter((m) => failures.get(m).busy);
+    if (!models.length) break;
+    if (round > 1) {
+      const ms = wait * (round - 1) * (1 + Math.random() / 5);
+      report({ type: "waiting", ms });
+      await pause(ms);
+    }
+    for (const model of models) {
+      const before = failures.get(model), readLinks = links && (!before || before.busy || before.limited);
+      report({ type: "trying", model, round });
       try {
         const result = await askOnce(model, job, facts, material, key, instruction, readLinks);
+        report({ type: "answered", model });
         return links && !readLinks ? { ...result, linksUnread: true } : result;
       } catch (error) {
+        report({ type: "failed", model, message: error instanceof AiError ? error.message : "Something went wrong.", discarded: error.discarded, busy: error.busy, google: error.google });
         if (!(error instanceof AiError) || error.badKey) throw error;
-        failure = error;
+        failures.set(model, error);
       }
     }
   }
-  throw failure;
+  const all = [...failures.values()];
+  throw all.find((e) => e.busy) ?? all.at(-1);
 }
 
 async function askOnce(model, job, facts, material, key, instruction, readLinks) {
   const reply = await call("/interactions", key, buildRequest(model, job, facts, material, instruction, readLinks));
-  if (reply.status !== "completed") throw new AiError("Gemini stopped before it finished. Try again.");
   const answer = (reply.steps ?? []).filter((s) => s.type === "model_output").at(-1);
+  const written = (answer?.content ?? []).filter((c) => c.type === "text").map((c) => c.text).join("");
+  if (reply.status !== "completed") throw new AiError("Gemini stopped before it finished. Try again.", { discarded: written });
   let result;
-  try { result = JSON.parse((answer?.content ?? []).filter((c) => c.type === "text").map((c) => c.text).join("")); } catch { /* handled below */ }
-  if (!result || !fits(SCHEMAS[job], result)) throw new AiError("Gemini's answer was not usable. Try again.");
+  try { result = JSON.parse(written); } catch { /* handled below */ }
+  if (!result || !fits(SCHEMAS[job], result)) throw new AiError("Gemini's answer was not usable. Try again.", { discarded: written || "(empty reply)" });
   return job === "analyze" ? confirmEvidence(result, reply.steps, facts, material) : result;
 }
 
@@ -216,7 +240,7 @@ export function confirmEvidence(result, steps, facts, material) {
     if (s.type === "model_output") for (const c of s.content ?? []) collect(c.annotations);
   }
   const plain = (s) => String(s ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-  const known = plain([facts.outcome, facts.work, ...(facts.answers ?? []).map((a) => a.answer), ...material.filter((m) => m.kind === "text").map((m) => m.text)].join("\n"));
+  const known = plain([facts.outcome, facts.what_the_ai_makes, ...(facts.answers ?? []).map((a) => a.answer), ...material.filter((m) => m.kind === "text").map((m) => m.text)].join("\n"));
   const unreadable = material.some((m) => m.kind !== "text") || facts.links?.length > 0;
   for (const rule of result.results) {
     for (const e of rule.evidence) {

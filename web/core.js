@@ -37,6 +37,19 @@ export function attachAnalysis(state, id, text, analysis) {
   return true;
 }
 
+// The proof behind an analysis, as numbered points and a source list. A web
+// address becomes a live link only if Google opened it or the person gave it.
+export function bibliography(analysis, links = []) {
+  const sources = [], points = analysis.evidence.map((e) => {
+    if (e.label === "GUESS") return { ...e, number: null };
+    const where = e.where.trim(), web = /^https?:\/\/\S+$/i.test(where);
+    let n = sources.findIndex((s) => s.where === where && s.quote === e.quote && s.confirmed === e.confirmed);
+    if (n < 0) n = sources.push({ where, quote: e.quote, confirmed: e.confirmed, web, url: web && (e.confirmed === "yes" || links.includes(where)) ? where : "" }) - 1;
+    return { ...e, number: n + 1 };
+  });
+  return { points, sources };
+}
+
 export function attachEnforcement(state, id, text, result) {
   const rule = find(state, id);
   if (!rule || rule.text !== text || rule.status !== "accepted") return false;
