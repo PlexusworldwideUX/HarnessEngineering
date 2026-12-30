@@ -14,7 +14,9 @@ class SiteBuildTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp)
             build(output)
-            index = (output / "index.html").read_text(encoding="utf-8")
+            for name in ("index.html", "app.js", "app.css", "check_standards.py", "install.py"):
+                self.assertTrue((output / name).is_file(), name)
+            index = (output / "labs.html").read_text(encoding="utf-8")
             for chapter in CHAPTERS:
                 with self.subTest(chapter=chapter.key):
                     self.assertIn(f'href="/{chapter.key}"', index)
