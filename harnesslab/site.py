@@ -1,4 +1,7 @@
-"""Static site builder: runs every lab and writes the results as HTML and JSON.
+"""Static site builder: publishes the standards app and every lab's results.
+
+The app in ``web/`` is the front page. The labs run at build time and their
+results are written as HTML and JSON, listed at ``/labs``.
 
 Used as the Vercel build command: ``python3 -m harnesslab.site``.
 """
@@ -6,12 +9,15 @@ Used as the Vercel build command: ``python3 -m harnesslab.site``.
 from __future__ import annotations
 
 import json
+import shutil
 import sys
 from html import escape
 from pathlib import Path
 
 from .core import LabResult
 from .labs import run_all_labs
+
+WEB = Path(__file__).resolve().parent.parent / "web"
 
 SITE_TITLE = "Harness Engineering Design Patterns"
 SITE_DESCRIPTION = (
@@ -64,7 +70,7 @@ def render_chapter(result: LabResult) -> str:
     artifacts = escape(json.dumps(data["artifacts"], indent=2, sort_keys=True))
     return _page(
         f"{result.chapter}: {result.title}",
-        f'<p><a href="/">{escape(SITE_TITLE)}</a></p>\n'
+        f'<p><a href="/labs">{escape(SITE_TITLE)}</a></p>\n'
         f"<h1>{escape(result.chapter)}: {escape(result.title)}</h1>\n"
         f"<p>{_status(result)}</p>\n<p>{escape(result.summary)}</p>\n"
         f"<h2>Decisions</h2>\n<ul>\n{decisions}\n</ul>\n"
@@ -75,7 +81,6 @@ def render_chapter(result: LabResult) -> str:
 
 def build(output: Path) -> list[LabResult]:
     results = run_all_labs()
-    output.mkdir(parents=True, exist_ok=True)
 
     def write(name: str, text: str) -> None:
         (output / name).write_text(text, encoding="utf-8")
@@ -83,7 +88,8 @@ def build(output: Path) -> list[LabResult]:
     def dump(value: object) -> str:
         return json.dumps(value, indent=2, sort_keys=True) + "\n"
 
-    write("index.html", render_index(results))
+    shutil.copytree(WEB, output, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
+    write("labs.html", render_index(results))
     write("results.json", dump([r.to_dict() for r in results]))
     for result in results:
         write(f"{result.chapter}.html", render_chapter(result))
