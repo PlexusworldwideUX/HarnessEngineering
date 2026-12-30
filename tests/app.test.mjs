@@ -97,7 +97,7 @@ test("the app contacts only approved services", () => {
 const reply = (result, steps = []) => ({ status: "completed", steps: [...steps, { type: "model_output", content: [{ type: "text", text: JSON.stringify(result) }] }] });
 function standIn(t, answers) {
   const calls = [];
-  t.mock.method(globalThis, "fetch", async (url, options) => {
+  t.mock.method(globalThis, "fetch", async (url, options = {}) => {
     calls.push({ url, headers: options.headers, body: options.body && JSON.parse(options.body) });
     const [status, body] = answers[Math.min(calls.length, answers.length) - 1];
     return new Response(JSON.stringify(body), { status });
@@ -145,6 +145,63 @@ test("made-up quotes and links are marked", async (t) => {
   standIn(t, [[200, reply(result, [{ type: "url_context_result", result: [{ status: "success", url: "https://a.com/x" }, { status: "error", url: "https://fake.com" }] }])]]);
   const out = await ask("analyze", {}, [{ kind: "text", name: "notes", text: "We reply within two\ndays." }], "k", "", 0);
   assert.deepEqual(out.results[0].evidence.map((x) => x.confirmed), ["yes", "no", "yes", "no", "guess"]);
+});
+
+test("a busy Gemini is retried until it answers", async (t) => {
+  const busy = [503, { error: { message: "The model is overloaded." } }];
+  const calls = standIn(t, [...Array(MODELS.length * 3).fill(busy), [200, reply(personRule)]]);
+  assert.deepEqual(await ask("enforce", {}, [], "k", "", 0), personRule);
+  assert.equal(calls.length, MODELS.length * 3 + 1);
+});
+
+test("only pages Gemini opened, or the person gave, become links", async (t) => {
+  const e = (where) => ({ label: "SOURCE", supports: true, text: "t", where, quote: "" });
+  const result = { outcome: "o", outcome_question: null, results: [analysis({ evidence: ["https://opened.com/x", "https://made-up.com", "https://given.com", "javascript:alert(1)"].map(e) })] };
+  standIn(t, [[200, reply(result, [{ type: "url_context_result", result: [{ status: "success", url: "https://opened.com/x" }] }])]]);
+  const out = await ask("analyze", {}, [], "k", "", 0);
+  const { sources } = core.bibliography(out.results[0], ["https://given.com"]);
+  assert.deepEqual(sources.map((s) => s.url), ["https://opened.com/x", "", "https://given.com", ""]);
+});
+
+// Just enough of a browser page to run the real app and press its buttons.
+class Fake {
+  constructor(tag = "") { Object.assign(this, { tag, children: [], attributes: {}, events: {}, value: "", disabled: false, hidden: false }); }
+  get id() { return this.attributes.id; }
+  get textContent() { return this.children.map((c) => (typeof c === "string" ? c : c.textContent)).join(""); }
+  set textContent(text) { this.children = [text]; }
+  setAttribute(name, value) { this.attributes[name] = String(value); }
+  addEventListener(name, run) { this.events[name] = run; }
+  append(...nodes) { for (const n of nodes) { if (n instanceof Fake) n.parent = this; this.children.push(n instanceof Fake ? n : String(n)); } }
+  replaceChildren(...nodes) { this.children = []; this.append(...nodes); }
+  replaceWith(node) { node.parent = this.parent; this.parent.children[this.parent.children.indexOf(this)] = node; }
+  all(fits) { return this.children.flatMap((c) => (c instanceof Fake ? [...(fits(c) ? [c] : []), ...c.all(fits)] : [])); }
+  querySelectorAll(selector) { const tag = /^\w+$/.test(selector) ? selector : null; return this.all((n) => n.tag === tag); }
+  querySelector(selector) { return this.querySelectorAll(selector.split(" ").at(-1))[0] ?? null; }
+  getElementById(id) { return this.all((n) => n.id === id)[0] ?? null; }
+  createElement(tag) { return new Fake(tag); }
+  focus() {}
+  scrollIntoView() {}
+}
+
+test("a thrown-away reply is listed for the person to read", async (t) => {
+  const page = new Fake(), app = new Fake("div");
+  app.setAttribute("id", "app");
+  page.append(app);
+  t.mock.method(globalThis, "setInterval", () => {});
+  const fakes = { document: page, window: new Fake(), localStorage: { getItem: () => "k", setItem() {}, removeItem() {} } };
+  for (const [name, value] of Object.entries(fakes)) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  t.after(() => { for (const name of Object.keys(fakes)) delete globalThis[name]; });
+  standIn(t, [[200, {}], [200, {}], [200, {}], [200, reply({ outcome: "BAD REPLY" })], [200, reply({ outcome: "o", question: null, rules: [], topics: [], done: true })]]);
+
+  await import("../web/app.js");
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+  await settle();
+  page.getElementById("outcome").events.input({ target: { value: "Done" } });
+  page.getElementById("continue").events.click();
+  await settle();
+  const list = page.getElementById("thrownAway");
+  assert.ok(list?.textContent.includes("BAD REPLY"), "the reply can be read");
+  assert.ok(list.textContent.includes(MODELS[0]), "with the model that wrote it");
 });
 
 // ---------- checks and the downloaded files ----------
