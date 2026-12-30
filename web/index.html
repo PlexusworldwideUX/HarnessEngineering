@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Standards for AI agents</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header>
+  <h1>Standards for AI agents</h1>
+  <p>Enter your standards. Get the files that make Claude Code check its work against them.</p>
+</header>
+<main>
+  <section aria-labelledby="h1">
+    <h2 id="h1">1. Your standards</h2>
+    <label for="source">Type or paste your standards, one per line</label>
+    <textarea id="source" rows="9"></textarea>
+    <div class="row">
+      <button id="sort" type="button" class="primary">Sort my standards</button>
+      <label class="button" for="file">Open a text file</label>
+      <input id="file" type="file" accept=".txt,.md,.css,.scss,.json,.csv" class="hidden">
+    </div>
+    <p id="sorted" role="status"></p>
+  </section>
+
+  <section aria-labelledby="h2">
+    <h2 id="h2">2. Rules</h2>
+    <h3>Checked every time</h3>
+    <p class="hint">Work that breaks one of these is refused. Leave a box empty to skip that rule.</p>
+    <div class="grid">
+      <div><label for="allowedColors">Approved colors</label><textarea id="allowedColors" rows="3" aria-describedby="hex"></textarea><div id="swatches" class="swatches" aria-hidden="true"></div></div>
+      <div><label for="bannedColors">Colors not allowed</label><textarea id="bannedColors" rows="3" aria-describedby="hex"></textarea></div>
+      <div><label for="allowedFonts">Approved fonts</label><textarea id="allowedFonts" rows="3"></textarea></div>
+      <div><label for="allowedFontSizes">Approved text sizes</label><textarea id="allowedFontSizes" rows="3"></textarea></div>
+      <div><label for="bannedPhrases">Wording not allowed</label><textarea id="bannedPhrases" rows="3"></textarea></div>
+      <div><label for="requiredPhrases">Wording every page must have</label><textarea id="requiredPhrases" rows="3"></textarea></div>
+      <div><label for="maxWords">Most words on a page</label><input id="maxWords" type="number" min="1" step="1"></div>
+    </div>
+    <p id="hex" class="hint">One per line. Colors as hex codes, such as #1A2B3C. Text sizes in px or rem.</p>
+    <h3><label for="guidance">Told to the agent, not checked</label></h3>
+    <p class="hint">The agent reads these, but the checker has no test for them.</p>
+    <textarea id="guidance" rows="5"></textarea>
+  </section>
+
+  <section aria-labelledby="h3">
+    <h2 id="h3">3. Your files</h2>
+    <label for="project">Project name</label>
+    <input id="project" type="text" maxlength="60">
+    <p id="problem" role="alert"></p>
+    <div class="row">
+      <button id="download" type="button" class="primary">Download files</button>
+      <button id="copy" type="button">Copy install message</button>
+    </div>
+    <p id="done" role="status"></p>
+    <ol>
+      <li>Download the files.</li>
+      <li>Open your project in Claude Code.</li>
+      <li>Copy the install message, paste it there and send it.</li>
+      <li>Start a new chat in that project. The checks are on.</li>
+    </ol>
+    <h3>What is in the download</h3>
+    <div class="row" id="tabs" role="group" aria-label="Files"></div>
+    <pre id="preview" tabindex="0"></pre>
+  </section>
+</main>
+<footer>
+  <p>Your standards stay in this browser. Nothing is sent or stored.</p>
+  <p><a href="/labs">Harness Engineering Design Patterns labs</a></p>
+</footer>
+<script src="/app.js"></script>
+</body>
+</html>
