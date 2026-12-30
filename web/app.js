@@ -13,7 +13,7 @@ const DOCUMENTS = {
 };
 
 const state = newState();
-const ui = { key: readKey(), keyDraft: "", keyNote: null, checking: false, jobs: [], thrownAway: [], asking: false, error: "", fileNote: "", working: false, workError: "", editing: {}, tab: "CLAUDE.md", done: "" };
+const ui = { key: readKey(), keyDraft: "", keyNote: null, checking: false, jobs: [], thrownAway: [], asking: false, error: "", fileNote: "", working: false, workError: "", editing: {}, tab: "AGENTS.md", done: "" };
 let instruction = "", programs = null;
 
 function readKey() { try { return localStorage.getItem(KEY) ?? ""; } catch { return ""; } }
@@ -464,7 +464,7 @@ function filesStep() {
     !programs && h("p", { class: "problem", role: "alert" }, "The page did not load fully. Reload it before you download."),
     h("div", { class: "row" }, button("Download files", save, { class: "primary", disabled: !ready }), button("Copy install message", copy, { disabled: !ready })),
     ui.done && h("p", { role: "status" }, ui.done),
-    h("ol", {}, ["Download the files.", "Open your project in Claude Code.", "Copy the install message, paste it there and send it.", "Start a new chat in that project. The rules are on."].map((s) => h("li", {}, s))));
+    h("ol", {}, ["Download the files.", "Open your project in your agent.", "Copy the install message, paste it there and send it.", "Start a new chat in that project. The rules are on."].map((s) => h("li", {}, s))));
 }
 
 function outputPanel() {

@@ -143,7 +143,7 @@ export function enforcementProblem(e) {
   if (e.kind === "person") return "";
   if (e.kind === "permission") {
     const tools = e.permission?.tools ?? [];
-    return tools.length && tools.every((t) => /^[A-Za-z_][\w-]*(\([^\n]+\))?$/.test(t)) ? "" : "The block is not written in a form Claude Code can use.";
+    return tools.length && tools.every((t) => /^[A-Za-z_][\w-]*(\([^\n]+\))?$/.test(t)) ? "" : "The block is not written in a form the agent can use.";
   }
   const c = e.check;
   if (!c || !c.files.some((f) => f.trim())) return "The check does not say which files it is for.";
@@ -178,16 +178,16 @@ export function makeFiles(state, programs = {}) {
   section("Checked by a program", by("check"), "A program checks these when a file is saved and when you finish. If it refuses, fix what it lists. Do not work around it.");
   section("Blocked, or needs a person's OK", by("permission"));
   section("Judged by a person", by("person"));
-  if (rules.length) md.push("", "Only a person may change these rules, `.claude/checks` or `.claude/settings.json`.");
+  if (rules.length) md.push("", "Only a person may change these rules, the checker or its settings.");
 
-  const hook = [{ type: "command", command: 'python3 "$CLAUDE_PROJECT_DIR"/.claude/checks/check_rules.py || exit 2', timeout: 120 }];
+  const hook = [{ type: "command", command: 'python3 "AGENT_FOLDER/checks/check_rules.py" || exit 2', timeout: 120 }];
   const settings = { hooks: { PreToolUse: [{ matcher: "Write|Edit|Bash", hooks: hook }], Stop: [{ hooks: hook }] } };
   for (const mode of ["deny", "ask"]) {
     const tools = [...new Set(by("permission").filter((r) => r.permission.mode === mode).flatMap((r) => r.permission.tools))];
     if (tools.length) (settings.permissions ??= {})[mode] = tools;
   }
   const dump = (v) => JSON.stringify(v, null, 2) + "\n";
-  return { "CLAUDE.md": md.join("\n") + "\n", "rules.json": dump({ outcome: oneLine(state.outcome), rules }), "settings.json": dump(settings), ...programs };
+  return { "AGENTS.md": md.join("\n") + "\n", "rules.json": dump({ outcome: oneLine(state.outcome), rules }), "settings.json": dump(settings), ...programs };
 }
 
 export const installMessage = (name) =>

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks an AI agent's work against the accepted rules in rules.json.
 
-Claude Code runs this through hooks:
+The agent's app runs this by itself:
   PreToolUse  refuses a Write or Edit that would add a new problem, and any
               change to the rules themselves
   Stop        refuses "done" while files break a rule, however they were made
@@ -21,8 +21,9 @@ import tempfile
 from collections import Counter
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-SKIP_DIRS = {"node_modules", ".git", ".claude", ".next", ".venv", "venv", "__pycache__"}
+HERE = Path(__file__).resolve().parent  # installed as <project>/<agent folder>/checks
+AGENT_FOLDER = HERE.parent
+SKIP_DIRS = {"node_modules", ".git", AGENT_FOLDER.name, ".next", ".venv", "venv", "__pycache__"}
 LATE = {"must_contain", "must_match", "min_words"}  # judged when work is finished, not on each save
 MAX_BYTES = 2_000_000
 MAX_STOP_REFUSALS = 5
@@ -87,7 +88,7 @@ def load_rules() -> list[dict]:
 
 
 def problems_in(path: str, text: str, rules: list[dict], finished: bool) -> list[str]:
-    if path.rsplit("/", 1)[-1].lower() == "claude.md":
+    if path.rsplit("/", 1)[-1].lower() == "agents.md":
         return []
     return [
         f"{path} {problem}. Rule: {rule['rule']}"
@@ -149,11 +150,11 @@ def self_test() -> list[str]:
 def before_tool(event: dict, root: Path) -> int:
     data = event.get("tool_input", {})
     if event.get("tool_name") == "Bash":
-        if re.search(r"\.claude/(checks|settings)", data.get("command", "")):
+        if re.search(re.escape(AGENT_FOLDER.name) + r"/(checks|settings)", data.get("command", "")):
             return refuse(["Commands may not touch the rules or their settings. Only a person may change them."])
         return 0
     path = (root / data["file_path"]).resolve()
-    locked = [HERE, root / ".claude" / "settings.json", root / ".claude" / "settings.local.json"]
+    locked = [HERE, AGENT_FOLDER / "settings.json", AGENT_FOLDER / "settings.local.json"]
     if any(path == p or p in path.parents for p in locked):
         return refuse([f"{path.name} is part of the rules setup. Only a person may change it."])
     if root not in path.parents:
@@ -187,7 +188,7 @@ def before_stop(event: dict, root: Path) -> int:
 
 
 def main() -> int:
-    root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or HERE.parent.parent).resolve()
+    root = AGENT_FOLDER.parent
     if "--self-test" in sys.argv:
         bad = self_test()
         print("\n".join(f"BROKEN CHECK  {b}" for b in bad) or "Every check passed its own examples.")

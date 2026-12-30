@@ -63,7 +63,7 @@ files: patterns such as "*.html" or "contracts/*.md". Cover only the files the r
 look_in: "visible_text" for what a reader sees on a web page, otherwise "everything".
 pass_example and fail_example: realistic file contents. The fail example must be a mistake an agent could really make.
 
-For a permission: mode "deny" or "ask", and tool patterns in Claude Code's format, such as "Bash(rm *)", "Bash(git push *)", "WebFetch", "Read(./private/**)".
+For a permission: mode "deny" or "ask", and tool patterns written as Tool or Tool(pattern), where Tool is Bash, Read, Edit, Write, WebFetch or WebSearch, such as "Bash(rm *)", "Bash(git push *)", "WebFetch", "Read(./private/**)".
 
 Set check and permission to null when they are not the kind you chose.
 reason: one plain sentence on what this will catch and what it will miss.`;
