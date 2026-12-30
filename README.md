@@ -38,7 +38,7 @@ Each chapter also stores an actual captured run under `chapters/chXX/LabResult/`
 
 ## Deploy to Vercel
 
-Import the repository in Vercel and deploy; `vercel.json` supplies every build setting, and no environment variables are needed. The front page is the harness wizard in `web/`. A person describes any project, an AI asks questions, drafts rules and challenges each one (`api/analysis-instruction.txt`), and the person accepts, edits or deletes them. The accepted rules become a download for Claude Code: instructions, rules, a checker, hook and permission settings, and an installer.
+Import the repository in Vercel and deploy; `vercel.json` supplies every build setting, and no environment variables are needed. The front page is the harness wizard in `web/`. A person describes any project, an AI asks questions, drafts rules and challenges each one (`api/analysis-instruction.txt`), and the person accepts, edits or deletes them. The accepted rules become a download for the agent: instructions, rules, a checker, hook and permission settings, and an installer.
 
 The wizard runs in the browser and calls Google Gemini with the visitor's own key. The key is stored only in that browser; the site ships with none. The build also runs all chapter labs and publishes the results as static pages (`/labs`, `/ch01`) and JSON (`/results.json`, `/ch01.json`). If a lab fails, the build fails.
 
