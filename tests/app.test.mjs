@@ -109,7 +109,7 @@ const personRule = { kind: "person", reason: "Needs judgment.", check: null, per
 test("a busy model hands over to the next one", async (t) => {
   const calls = standIn(t, [[429, {}], [503, {}], [200, reply(personRule)]]);
   assert.deepEqual(await ask("enforce", {}, [], "k", "", 0), personRule);
-  assert.deepEqual(calls.map((c) => c.body.model), MODELS);
+  assert.deepEqual(calls.map((c) => c.body.model), MODELS.slice(0, 3));
   assert.ok(calls.every((c) => c.headers["x-goog-api-key"] === "k" && !c.url.includes("k=") && c.body.store === false));
 });
 
